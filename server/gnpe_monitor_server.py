@@ -10,7 +10,7 @@ wynik jako JSON dla dongle'a GNPE:
 Tylko biblioteka standardowa Pythona (bez psutil). Dane routera (uptime, klienci, predkosc WAN) pobierane sa przez SSH
 kluczem HP ograniczonym na routerze opcja command= do jednego polecenia
 tylko-do-odczytu (cat /proc/uptime, listy skojarzen WiFi iwinfo
-rax0/ra0, liczniki interfejsu pppoe-wan). Liczba klientow to liczba
+rax0/ra0, liczniki interfejsu eth1). Liczba klientow to liczba
 stacji skojarzonych z WiFi (bez klientow przewodowych).
 """
 
@@ -61,7 +61,7 @@ state = {
 alarm_since_map = {}
 _ram_alarm_on = False   # histereza: wlacz <0,5 GB, wylacz >0,7 GB
 _disk_alarm_on = False  # histereza: wlacz <10 GB, wylacz >11 GB
-_prev_wan = None  # (czas, rx_bytes, tx_bytes) interfejsu pppoe-wan
+_prev_wan = None  # (czas, rx_bytes, tx_bytes) interfejsu eth1
 
 
 def log(message):
@@ -167,7 +167,7 @@ def flint_status():
 
     Zwraca dict z polami flint_uptime_d/flint_clients/wan_down/wan_up
     albo None, gdy odczyt sie nie powiedzie. Predkosc WAN liczona
-    z roznicy licznikow pppoe-wan miedzy kolejnymi odczytami.
+    z roznicy licznikow eth1 miedzy kolejnymi odczytami.
     """
     global _prev_wan
     key = os.path.join(BASE_DIR, "id_ed25519_gnpe")
@@ -193,7 +193,7 @@ def flint_status():
         uptime_s = float(lines[0].split()[0])
         clients = sum(1 for ln in lines
                       if re.match(r"^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}\b", ln))
-        wan_line = next(ln for ln in lines if ln.startswith("pppoe-wan:"))
+        wan_line = next(ln for ln in lines if ln.startswith("eth1:"))
         fields = wan_line.split(":", 1)[1].split()
         rx_bytes, tx_bytes = int(fields[0]), int(fields[8])
     except (IndexError, ValueError, StopIteration):

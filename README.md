@@ -48,23 +48,26 @@ i kolorowy, „spikselowany” pasek na dole ekranu, bo panel ma inny offset
   na dole) i przesunięcie wierszy tekstu w górę, żeby ostatni napis
   nie wychodził poza dolną krawędź ekranu. Wgrana na urządzenie przez OTA
   i potwierdzona na żywo.
+- **v2.0** — monitor HP i Flint 2: cztery ekrany z rotacją, alarm,
+  usługa JSON na HP. Wgrana przez OTA i potwierdzona na żywo
+  (ekrany i przycisk BOOT).
 
-## Planowane ekrany monitora
+## Ekrany monitora (v2.0)
 
-Kolejne wersje mają dodać rotację ekranów co 5 sekund (przycisk BOOT:
-krótkie naciśnięcie — następny ekran, długie — zatrzymanie rotacji),
-a obecny ekran statusu zostanie pierwszym ekranem, z wyśrodkowanym tytułem:
+Rotacja co 5 sekund z kropkami na dole; krótkie naciśnięcie BOOT
+(GPIO0) przełącza ekran, długie zatrzymuje rotację:
 
-1. **Status** — to, co pokazuje v1.1.
-2. **Podsumowanie** — godzina oraz status HP, Flint 2 i internetu z pingiem.
-3. **Serwer HP** — uptime, CPU, wolny RAM, wolne miejsce na dysku.
-4. **Router i internet** — uptime Flint 2, prędkość WAN, liczba klientów, ping.
-5. **Alarm na cały ekran** — tylko przy czymś ważnym: HP lub router offline,
-   brak internetu, mało wolnego RAM albo miejsca na dysku.
+1. **Podsumowanie** — godzina oraz status HP, Flint 2 i internetu z pingiem.
+2. **Serwer HP** — uptime, CPU, wolny RAM, wolne miejsce na dysku.
+3. **Router i internet** — uptime Flint 2, bieżąca prędkość WAN
+   (down/up w Mb/s, średnia z ostatnich 10 sekund), liczba klientów
+   Wi-Fi, ping.
+4. **Alarm na cały ekran** — tylko przy czymś ważnym: HP lub router offline,
+   brak internetu, mało wolnego RAM albo miejsca na dysku. Alarm przerywa
+   rotację; krótkie BOOT chowa go na 10 minut.
 
-Dane ma zbierać mały program na HP i wystawiać je w sieci domowej jako JSON,
-a dongle ma je tylko pobierać i wyświetlać — bez żadnych haseł na dongle'u
-i bez zmian konfiguracji routera.
+Ekran statusu z v1.1 wróci w kolejnej wersji jako pierwszy ekran,
+z wyśrodkowanym tytułem.
 
 ## Kompilacja
 
@@ -86,7 +89,7 @@ const char* OTA_PASS  = "WPISZ_HASLO_OTA";
 są wyłącznie placeholdery; prawdziwe dane zostają tylko lokalnie
 na komputerze budującym firmware.
 
-## Wersja v2.0 (w przygotowaniu, jeszcze nieopublikowana)
+## Wersja v2.0
 
 Cztery ekrany monitora HP i Flint 2 z rotacją co 5 sekund i kropkami
 na dole; krótkie BOOT (GPIO0) = następny ekran, długie = pauza rotacji,
@@ -97,8 +100,9 @@ brak internetu.
 Dane wystawia usługa `server/gnpe_monitor_server.py` na HP
 (`http://192.168.8.112:8765/status.json`, tylko biblioteka standardowa
 Pythona, autostart z Zadania harmonogramu Windows). Dane routera
-(uptime, liczba dzierżaw DHCP jako przybliżona liczba klientów,
-prędkość WAN z liczników `pppoe-wan`) usługa pobiera przez SSH kluczem
+(uptime, liczba klientów Wi-Fi z list skojarzonych stacji rax0/ra0,
+prędkość WAN z liczników fizycznego portu `eth1` — liczniki interfejsu
+`pppoe-wan` nie widzą ruchu przyspieszonego sprzętowo i pokazują
+wartości bliskie zeru) usługa pobiera przez SSH kluczem
 ograniczonym na routerze opcją `command=` do jednego polecenia
-tylko-do-odczytu. Ekran statusu z v1.1 wróci w kolejnej wersji jako
-pierwszy ekran, z wyśrodkowanym tytułem.
+tylko-do-odczytu.
