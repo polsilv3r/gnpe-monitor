@@ -7,3 +7,6 @@ build/
 # Lokalne sekrety — nigdy do repozytorium
 sekrety.txt
 *.secret
+id_ed25519*
+known_hosts*
+*.log

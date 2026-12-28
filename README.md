@@ -85,3 +85,20 @@ const char* OTA_PASS  = "WPISZ_HASLO_OTA";
 **Nigdy nie commituj prawdziwych haseł do repozytorium.** W tym repo
 są wyłącznie placeholdery; prawdziwe dane zostają tylko lokalnie
 na komputerze budującym firmware.
+
+## Wersja v2.0 (w przygotowaniu, jeszcze nieopublikowana)
+
+Cztery ekrany monitora HP i Flint 2 z rotacją co 5 sekund i kropkami
+na dole; krótkie BOOT (GPIO0) = następny ekran, długie = pauza rotacji,
+alarm na cały ekran przerywa rotację (krótkie BOOT chowa go na 10 minut).
+Progi alarmu: RAM HP < 0,5 GB, dysk C: < 10 GB, HP/Flint offline,
+brak internetu.
+
+Dane wystawia usługa `server/gnpe_monitor_server.py` na HP
+(`http://192.168.8.112:8765/status.json`, tylko biblioteka standardowa
+Pythona, autostart z Zadania harmonogramu Windows). Dane routera
+(uptime, liczba dzierżaw DHCP jako przybliżona liczba klientów,
+prędkość WAN z liczników `pppoe-wan`) usługa pobiera przez SSH kluczem
+ograniczonym na routerze opcją `command=` do jednego polecenia
+tylko-do-odczytu. Ekran statusu z v1.1 wróci w kolejnej wersji jako
+pierwszy ekran, z wyśrodkowanym tytułem.
