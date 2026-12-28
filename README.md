@@ -51,6 +51,10 @@ i kolorowy, „spikselowany” pasek na dole ekranu, bo panel ma inny offset
 - **v2.0** — monitor HP i Flint 2: cztery ekrany z rotacją, alarm,
   usługa JSON na HP. Wgrana przez OTA i potwierdzona na żywo
   (ekrany i przycisk BOOT).
+- **v2.1** — dodatkowy ekran OFF poza rotacją: przytrzymanie BOOT
+  przez ok. 1,8 s (z paskiem postępu) usypia dongle w głębokim śnie
+  (ekran i Wi-Fi wyłączone), krótkie BOOT budzi go z powrotem.
+  Potwierdzona na żywo.
 
 ## Ekrany monitora (v2.0)
 
@@ -65,6 +69,12 @@ Rotacja co 5 sekund z kropkami na dole; krótkie naciśnięcie BOOT
 4. **Alarm na cały ekran** — tylko przy czymś ważnym: HP lub router offline,
    brak internetu, mało wolnego RAM albo miejsca na dysku. Alarm przerywa
    rotację; krótkie BOOT chowa go na 10 minut.
+
+Poza rotacją jest jeszcze ekran **OFF** (tylko ręcznie, krótkimi
+naciśnięciami BOOT): przytrzymanie BOOT przez ok. 1,8 s usypia dongle
+w głębokim śnie — ekran i Wi-Fi wyłączone, pobór prądu znikomy.
+Krótkie naciśnięcie BOOT budzi go na ekran podsumowania. W głębokim
+śnie OTA nie działa, więc przed aktualizacją trzeba go obudzić.
 
 Ekran statusu z v1.1 wróci w kolejnej wersji jako pierwszy ekran,
 z wyśrodkowanym tytułem.

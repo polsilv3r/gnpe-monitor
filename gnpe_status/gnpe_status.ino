@@ -1,4 +1,4 @@
-// GNPE Monitor v2.0
+// GNPE Monitor v2.1
 // Dongle GNPE Pocket-Dongle-S3 (ESP32-S3 N16R8, ST7735 160x80).
 //
 // Ekrany (rotacja co 5 s, kropki na dole, przycisk BOOT na GPIO0):
@@ -8,6 +8,9 @@
 //   4. Alarm na caly ekran: HP/Flint offline, brak internetu,
 //      RAM HP < 0,5 GB, dysk C: < 10 GB. Krotkie BOOT chowa alarm
 //      na 10 minut, dlugie BOOT zatrzymuje/wznawia rotacje.
+//   5. OFF (poza rotacja, tylko recznie krotkim BOOT): przytrzymanie
+//      BOOT przez ok. 1,8 s usypia dongle w glebokim snie (ekran
+//      i Wi-Fi wylaczone). Krotkie BOOT budzi go z powrotem.
 //
 // Dane pobierane co 10 s jako JSON z uslugi na HP
 // (server/gnpe_monitor_server.py). Gdy usluga nie odpowiada, dongle
@@ -23,11 +26,13 @@
 #include <Adafruit_GFX.h>
 #include <Adafruit_ST7735.h>
 #include <SPI.h>
+#include <esp_sleep.h>
+#include <driver/gpio.h>
 
 const char* WIFI_SSID = "WPISZ_NAZWE_SIECI";
 const char* WIFI_PASS = "WPISZ_HASLO";
 const char* OTA_PASS  = "WPISZ_HASLO_OTA";
-const char* WERSJA = "gnpe v2.0";
+const char* WERSJA = "gnpe v2.1";
 
 const char* STATUS_URL = "http://192.168.8.112:8765/status.json";
 const char* FLINT_IP = "192.168.8.1";
@@ -72,7 +77,7 @@ unsigned long ostatniSukces = 0;
 String ostatniPayload = "";
 
 // --- stan ekranu ------------------------------------------------------------
-int ekran = 0;                 // 0 podsumowanie, 1 HP, 2 Flint
+int ekran = 0;                 // 0 podsumowanie, 1 HP, 2 Flint, 3 OFF
 bool rotacjaPauza = false;
 unsigned long ostatniaZmianaEkranu = 0;
 bool brudnyEkran = true;
@@ -116,15 +121,15 @@ bool alarmWidoczny() {
 }
 
 void rysujKropki() {
-  for (int i = 0; i < 3; i++) {
-    int x = 68 + i * 12;
+  for (int i = 0; i < 4; i++) {
+    int x = 62 + i * 12;
     if (i == ekran) tft.fillCircle(x, 74, 3, ST77XX_WHITE);
     else tft.drawCircle(x, 74, 3, 0x8410);
   }
   if (rotacjaPauza) tekst(4, 70, 1, ST77XX_YELLOW, "II");
   if (alarmAktualny.length() > 0 && !alarmWidoczny())
     tft.fillCircle(152, 74, 3, ST77XX_RED);
-  tekstPrawo(70, 1, 0x8410, "v2.0");
+  tekstPrawo(70, 1, 0x8410, "v2.1");
 }
 
 void wierszStatusu(int y, const char* etykieta, bool online, bool znany,
@@ -201,6 +206,17 @@ void rysujFlint() {
                                    : "~" + String(dane.flintClients));
 }
 
+int postepOff = 0;  // 0-100, pasek przytrzymania BOOT na ekranie OFF
+
+void rysujOff() {
+  tekstSrodek(10, 3, ST77XX_RED, "OFF");
+  tekstSrodek(42, 1, ST77XX_WHITE, "przytrzymaj BOOT");
+  tekstSrodek(53, 1, 0x8410, "aby wylaczyc dongle");
+  tft.drawRect(20, 64, 120, 6, 0x8410);
+  if (postepOff > 0)
+    tft.fillRect(21, 65, (118 * postepOff) / 100, 4, ST77XX_RED);
+}
+
 void rysujAlarm() {
   tft.drawRect(0, 0, 160, 80, ST77XX_RED);
   tft.drawRect(1, 1, 158, 78, ST77XX_RED);
@@ -232,7 +248,8 @@ void rysuj() {
   } else {
     if (ekran == 0) rysujPodsumowanie();
     else if (ekran == 1) rysujHp();
-    else rysujFlint();
+    else if (ekran == 2) rysujFlint();
+    else rysujOff();
     rysujKropki();
   }
   brudnyEkran = false;
@@ -365,28 +382,59 @@ bool bootWcisniety = false;
 unsigned long bootOd = 0;
 bool bootDlugiObsluzony = false;
 
+void usypiaj() {
+  tft.fillScreen(ST77XX_BLACK);
+  tekstSrodek(34, 1, ST77XX_YELLOW, "Wylaczanie...");
+  delay(600);
+  tft.enableDisplay(false);
+  digitalWrite(TFT_BL, LOW);
+  // trzymaj podswietlenie zgaszone takze w glebokim snie
+  gpio_hold_en(GPIO_NUM_15);
+  gpio_deep_sleep_hold_en();
+  WiFi.disconnect(true);
+  WiFi.mode(WIFI_OFF);
+  // budzenie krotkim nacisnieciem BOOT (GPIO0 w stanie niskim)
+  esp_sleep_enable_ext0_wakeup(GPIO_NUM_0, 0);
+  esp_deep_sleep_start();
+}
+
 void obsluzBoot() {
   bool wcisniety = digitalRead(BOOT_PIN) == LOW;
   unsigned long teraz = millis();
+  bool ekranOff = (ekran == 3 && !alarmWidoczny());
   if (wcisniety && !bootWcisniety) {
     bootWcisniety = true;
     bootOd = teraz;
     bootDlugiObsluzony = false;
-  } else if (wcisniety && bootWcisniety && !bootDlugiObsluzony &&
-             teraz - bootOd >= 800) {
-    bootDlugiObsluzony = true;
-    rotacjaPauza = !rotacjaPauza;
-    ostatniaZmianaEkranu = teraz;
-    brudnyEkran = true;
+  } else if (wcisniety && bootWcisniety && !bootDlugiObsluzony) {
+    unsigned long trzymany = teraz - bootOd;
+    if (ekranOff) {
+      int nowyPostep = trzymany >= 1800 ? 100 : (int)(trzymany * 100 / 1800);
+      if (nowyPostep != postepOff) {
+        postepOff = nowyPostep;
+        brudnyEkran = true;
+      }
+      if (trzymany >= 1800) usypiaj();
+    } else if (trzymany >= 800) {
+      bootDlugiObsluzony = true;
+      rotacjaPauza = !rotacjaPauza;
+      ostatniaZmianaEkranu = teraz;
+      brudnyEkran = true;
+    }
   } else if (!wcisniety && bootWcisniety) {
     bootWcisniety = false;
-    if (!bootDlugiObsluzony && teraz - bootOd >= 30) {
+    if (postepOff != 0) {
+      postepOff = 0;
+      brudnyEkran = true;
+    }
+    if (!bootDlugiObsluzony && teraz - bootOd >= 30 &&
+        !(ekranOff && teraz - bootOd >= 800)) {
       if (alarmWidoczny()) {
         alarmUkrytyDo = teraz + 10UL * 60UL * 1000UL;
         alarmUkrytyTekst = alarmAktualny;
         ekran = 0;
       } else {
-        ekran = (ekran + 1) % 3;
+        ekran = (ekran + 1) % 4;
       }
       ostatniaZmianaEkranu = teraz;
       brudnyEkran = true;
@@ -397,6 +445,8 @@ void obsluzBoot() {
 // --- glowny program -----------------------------------------------------------
 void setup() {
   Serial.begin(115200);
+  gpio_hold_dis(GPIO_NUM_15);
+  gpio_deep_sleep_hold_dis();
   pinMode(TFT_BL, OUTPUT);
   digitalWrite(TFT_BL, HIGH);
   pinMode(BOOT_PIN, INPUT_PULLUP);
@@ -451,7 +501,7 @@ void loop() {
     brudnyEkran = true;
   }
 
-  if (!rotacjaPauza && !alarmWidoczny() &&
+  if (!rotacjaPauza && !alarmWidoczny() && ekran < 3 &&
       teraz - ostatniaZmianaEkranu >= 5000) {
     ekran = (ekran + 1) % 3;
     ostatniaZmianaEkranu = teraz;
