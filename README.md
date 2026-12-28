@@ -76,8 +76,6 @@ w głębokim śnie — ekran i Wi-Fi wyłączone, pobór prądu znikomy.
 Krótkie naciśnięcie BOOT budzi go na ekran podsumowania. W głębokim
 śnie OTA nie działa, więc przed aktualizacją trzeba go obudzić.
 
-Ekran statusu z v1.1 wróci w kolejnej wersji jako pierwszy ekran,
-z wyśrodkowanym tytułem.
 
 ## Kompilacja
 
