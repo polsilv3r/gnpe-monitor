@@ -1,0 +1,9 @@
+# Artefakty kompilacji
+build/
+*.bin
+*.elf
+*.map
+
+# Lokalne sekrety — nigdy do repozytorium
+sekrety.txt
+*.secret

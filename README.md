@@ -1,0 +1,87 @@
+# GNPE Monitor
+
+Firmware statusowy dla dongle'a **GNPE Pocket-Dongle-S3** (ESP32-S3 N16R8:
+16 MB flash, 8 MB PSRAM) z kolorowym wyświetlaczem ST7735 160×80.
+Docelowo dongle ma być małym monitorem domowego serwera HP i routera
+Flint 2, stojącym na osobnej ładowarce USB.
+
+## Co pokazuje wersja v1.1
+
+Pierwszy ekran — status urządzenia, na czarnym tle:
+
+- tytuł „GNPE monitor” i wersję firmware,
+- stan połączenia Wi-Fi,
+- adres IP przydzielony przez router,
+- siłę sygnału Wi-Fi (RSSI w dBm),
+- gotowość do aktualizacji OTA.
+
+Aktualizacje wgrywa się przez Wi-Fi (ArduinoOTA, hostname `gnpe`),
+bez podłączania dongle'a kablem USB.
+
+## Sprzęt i piny wyświetlacza
+
+GNPE ma inną rozpiskę pinów ekranu niż LilyGO T-Dongle-S3, więc gotowe
+firmware pod LilyGO nie pokaże na nim obrazu. Piny ST7735 w tym projekcie:
+
+| Sygnał | GPIO |
+| ------ | ---- |
+| SCLK   | 10   |
+| MOSI   | 11   |
+| CS     | 12   |
+| DC     | 13   |
+| RST    | 14   |
+| BL     | 15   |
+
+Ważna uwaga o wyświetlaczu: ten egzemplarz panelu wymaga inicjalizacji
+`INITR_MINI160x80_PLUGIN` z biblioteki Adafruit ST7735. Zwykłe
+`INITR_MINI160x80` daje odwrócone kolory (białe tło zamiast czarnego)
+i kolorowy, „spikselowany” pasek na dole ekranu, bo panel ma inny offset
+(26/1 zamiast 24/0) i wymaga włączonej inwersji kolorów.
+
+## Wersje
+
+- **v1** — pierwszy firmware: ekran statusu (nazwa, wersja, Wi-Fi, IP,
+  RSSI) i gotowość OTA. Przed wgraniem wykonano pełną kopię oryginalnego
+  flasha (16 MB), więc powrót do stanu fabrycznego jest możliwy.
+- **v1.1** — poprawka wyświetlacza: inicjalizacja
+  `INITR_MINI160x80_PLUGIN` (prawdziwie czarne tło, brak złych pikseli
+  na dole) i przesunięcie wierszy tekstu w górę, żeby ostatni napis
+  nie wychodził poza dolną krawędź ekranu. Wgrana na urządzenie przez OTA
+  i potwierdzona na żywo.
+
+## Planowane ekrany monitora
+
+Kolejne wersje mają dodać rotację ekranów co 5 sekund (przycisk BOOT:
+krótkie naciśnięcie — następny ekran, długie — zatrzymanie rotacji),
+a obecny ekran statusu zostanie pierwszym ekranem, z wyśrodkowanym tytułem:
+
+1. **Status** — to, co pokazuje v1.1.
+2. **Podsumowanie** — godzina oraz status HP, Flint 2 i internetu z pingiem.
+3. **Serwer HP** — uptime, CPU, wolny RAM, wolne miejsce na dysku.
+4. **Router i internet** — uptime Flint 2, prędkość WAN, liczba klientów, ping.
+5. **Alarm na cały ekran** — tylko przy czymś ważnym: HP lub router offline,
+   brak internetu, mało wolnego RAM albo miejsca na dysku.
+
+Dane ma zbierać mały program na HP i wystawiać je w sieci domowej jako JSON,
+a dongle ma je tylko pobierać i wyświetlać — bez żadnych haseł na dongle'u
+i bez zmian konfiguracji routera.
+
+## Kompilacja
+
+- Arduino / arduino-cli, rdzeń ESP32 (testowane na 3.3.12),
+- płytka: ESP32-S3, 16 MB flash, PSRAM OPI, USB CDC on boot,
+  schemat partycji domyślny (`PartitionScheme=default`),
+- biblioteki: Adafruit GFX, Adafruit ST7735 and ST7789.
+
+Przed kompilacją wpisz własne dane w miejsce placeholderów na górze
+`gnpe_status/gnpe_status.ino`:
+
+```cpp
+const char* WIFI_SSID = "WPISZ_NAZWE_SIECI";
+const char* WIFI_PASS = "WPISZ_HASLO";
+const char* OTA_PASS  = "WPISZ_HASLO_OTA";
+```
+
+**Nigdy nie commituj prawdziwych haseł do repozytorium.** W tym repo
+są wyłącznie placeholdery; prawdziwe dane zostają tylko lokalnie
+na komputerze budującym firmware.
