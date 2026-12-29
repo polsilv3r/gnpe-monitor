@@ -55,18 +55,28 @@ i kolorowy, „spikselowany” pasek na dole ekranu, bo panel ma inny offset
   przez ok. 1,8 s (z paskiem postępu) usypia dongle w głębokim śnie
   (ekran i Wi-Fi wyłączone), krótkie BOOT budzi go z powrotem.
   Potwierdzona na żywo.
+- **v2.2** — ekran laptopa ThinkPad T490: uptime, CPU, wolny RAM,
+  wolne miejsce na obu dyskach i bateria z ładowaniem. Dane daje mały
+  agent PowerShella na T490 (`t490-agent/`, JSON na porcie 8766 tylko
+  w sieci lokalnej), a usługa na HP dokłada je do swojego JSON-a.
+  Na ekranie podsumowania doszedł czwarty wiersz T490 z kropką
+  statusu; wyłączony T490 pokazuje tylko OFFLINE, bez alarmu.
+  Potwierdzona na żywo.
 
-## Ekrany monitora (v2.0)
+## Ekrany monitora (v2.2)
 
 Rotacja co 5 sekund z kropkami na dole; krótkie naciśnięcie BOOT
 (GPIO0) przełącza ekran, długie zatrzymuje rotację:
 
-1. **Podsumowanie** — godzina oraz status HP, Flint 2 i internetu z pingiem.
+1. **Podsumowanie** — godzina oraz status HP, Flint 2, T490
+   i internetu z pingiem.
 2. **Serwer HP** — uptime, CPU, wolny RAM, wolne miejsce na dysku.
-3. **Router i internet** — uptime Flint 2, bieżąca prędkość WAN
+3. **T490** — uptime, CPU, wolny RAM, wolne miejsce na obu dyskach,
+   bateria i ładowanie. Wyłączony pokazuje tylko OFFLINE, bez alarmu.
+4. **Router i internet** — uptime Flint 2, bieżąca prędkość WAN
    (down/up w Mb/s, średnia z ostatnich 10 sekund), liczba klientów
    Wi-Fi, ping.
-4. **Alarm na cały ekran** — tylko przy czymś ważnym: HP lub router offline,
+5. **Alarm na cały ekran** — tylko przy czymś ważnym: HP lub router offline,
    brak internetu, mało wolnego RAM albo miejsca na dysku. Alarm przerywa
    rotację; krótkie BOOT chowa go na 10 minut.
 

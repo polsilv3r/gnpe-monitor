@@ -21,6 +21,7 @@ import re
 import shutil
 import subprocess
 import threading
+import urllib.request
 import time
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -29,6 +30,7 @@ HOST = "0.0.0.0"
 PORT = 8765
 FLINT_IP = "192.168.8.1"
 INTERNET_HOST = "1.1.1.1"
+T490_URL = "http://192.168.8.161:8766/"
 
 RAM_ALARM_GB = 0.5
 DISK_ALARM_GB = 10.0
@@ -54,6 +56,16 @@ state = {
     "flint_clients": -1,
     "wan_down": -1,
     "wan_up": -1,
+    "t490_online": 0,
+    "t490_uptime_d": -1,
+    "t490_cpu": -1,
+    "t490_ram_free_gb": -1,
+    "t490_ram_total_gb": -1,
+    "t490_disk_free_gb": -1,
+    "t490_disk2_letter": "",
+    "t490_disk2_free_gb": -1,
+    "t490_battery_pct": -1,
+    "t490_battery_charging": 0,
     "alarm": 0,
     "alarm_text": "",
     "alarm_since": "",
@@ -214,6 +226,30 @@ def flint_status():
     }
 
 
+
+def t490_status():
+    """Odczyt agenta T490 (JSON na porcie 8766) albo None."""
+    try:
+        with urllib.request.urlopen(T490_URL, timeout=4) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except Exception:
+        return None
+    try:
+        return {
+            "t490_online": 1,
+            "t490_uptime_d": int(data["uptime_s"] // 86400),
+            "t490_cpu": int(data["cpu_pct"]),
+            "t490_ram_free_gb": round(float(data["ram_free_gb"]), 1),
+            "t490_ram_total_gb": round(float(data["ram_total_gb"]), 1),
+            "t490_disk_free_gb": round(float(data["disk_free_gb"]), 1),
+            "t490_disk2_letter": str(data.get("disk2_letter") or ""),
+            "t490_disk2_free_gb": round(float(data["disk2_free_gb"]), 1) if data.get("disk2_free_gb") is not None else -1,
+            "t490_battery_pct": int(data["battery_pct"]) if data.get("battery_pct") is not None else -1,
+            "t490_battery_charging": 1 if data.get("battery_charging") else 0,
+        }
+    except (KeyError, TypeError, ValueError):
+        return None
+
 # --- alarmy ----------------------------------------------------------------
 
 def evaluate_alarms(snapshot):
@@ -282,6 +318,11 @@ def sampler():
                 if flint is not None:
                     snapshot.update(flint)
                     snapshot["flint_online"] = 1
+                t490 = t490_status()
+                if t490 is not None:
+                    snapshot.update(t490)
+                else:
+                    snapshot["t490_online"] = 0
             with lock:
                 state.update(snapshot)
                 alarm_text, alarm_since = evaluate_alarms(state)

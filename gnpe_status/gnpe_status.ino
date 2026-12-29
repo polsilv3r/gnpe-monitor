@@ -1,4 +1,4 @@
-// GNPE Monitor v2.1
+// GNPE Monitor v2.2
 // Dongle GNPE Pocket-Dongle-S3 (ESP32-S3 N16R8, ST7735 160x80).
 //
 // Ekrany (rotacja co 5 s, kropki na dole, przycisk BOOT na GPIO0):
@@ -32,7 +32,7 @@
 const char* WIFI_SSID = "WPISZ_NAZWE_SIECI";
 const char* WIFI_PASS = "WPISZ_HASLO";
 const char* OTA_PASS  = "WPISZ_HASLO_OTA";
-const char* WERSJA = "gnpe v2.1";
+const char* WERSJA = "gnpe v2.2";
 
 const char* STATUS_URL = "http://192.168.8.112:8765/status.json";
 const char* FLINT_IP = "192.168.8.1";
@@ -64,6 +64,16 @@ struct Dane {
   int flintClients = -1;
   float wanDown = -1;
   float wanUp = -1;
+  bool t490Online = false;
+  int t490UptimeD = -1;
+  int t490Cpu = -1;
+  float t490RamFree = -1;
+  float t490RamTotal = -1;
+  float t490DiskFree = -1;
+  String t490Disk2Letter = "";
+  float t490Disk2Free = -1;
+  int t490Battery = -1;
+  bool t490Charging = false;
   bool alarm = false;
   String alarmText = "";
   String alarmSince = "";
@@ -77,7 +87,7 @@ unsigned long ostatniSukces = 0;
 String ostatniPayload = "";
 
 // --- stan ekranu ------------------------------------------------------------
-int ekran = 0;                 // 0 podsumowanie, 1 HP, 2 Flint, 3 OFF
+int ekran = 0;                 // 0 podsumowanie, 1 HP, 2 T490, 3 Flint, 4 OFF
 bool rotacjaPauza = false;
 unsigned long ostatniaZmianaEkranu = 0;
 bool brudnyEkran = true;
@@ -121,15 +131,15 @@ bool alarmWidoczny() {
 }
 
 void rysujKropki() {
-  for (int i = 0; i < 4; i++) {
-    int x = 62 + i * 12;
+  for (int i = 0; i < 5; i++) {
+    int x = 56 + i * 12;
     if (i == ekran) tft.fillCircle(x, 74, 3, ST77XX_WHITE);
     else tft.drawCircle(x, 74, 3, 0x8410);
   }
   if (rotacjaPauza) tekst(4, 70, 1, ST77XX_YELLOW, "II");
   if (alarmAktualny.length() > 0 && !alarmWidoczny())
     tft.fillCircle(152, 74, 3, ST77XX_RED);
-  tekstPrawo(70, 1, 0x8410, "v2.1");
+  tekstPrawo(70, 1, 0x8410, "v2.2");
 }
 
 void wierszStatusu(int y, const char* etykieta, bool online, bool znany,
@@ -147,14 +157,16 @@ void rysujPodsumowanie() {
     tekstSrodek(34, 1, ST77XX_YELLOW, "WiFi: laczenie...");
     return;
   }
-  wierszStatusu(26, "HP", hpOnline, true,
+  wierszStatusu(22, "HP", hpOnline, true,
                 hpOnline ? "ONLINE" : "OFFLINE");
-  wierszStatusu(40, "Flint 2", dane.flintOnline, true,
+  wierszStatusu(34, "Flint 2", dane.flintOnline, true,
                 dane.flintOnline ? "ONLINE" : "OFFLINE");
+  wierszStatusu(46, "T490", dane.t490Online, hpOnline,
+                !hpOnline ? "---" : dane.t490Online ? "ONLINE" : "OFFLINE");
   String internet = !dane.internetZnany ? "---"
                     : dane.internetOnline ? liczba(dane.internetPing, " ms")
                                           : "OFFLINE";
-  wierszStatusu(54, "Internet", dane.internetOnline, dane.internetZnany,
+  wierszStatusu(58, "Internet", dane.internetOnline, dane.internetZnany,
                 internet);
 }
 
@@ -181,6 +193,42 @@ void rysujHp() {
   tekstPrawo(50, 1, kolorDysk,
              dane.hpDiskFree < 0 ? "---"
                                  : String(dane.hpDiskFree) + " GB wolne");
+}
+
+void rysujT490() {
+  tekst(4, 2, 2, ST77XX_CYAN, "T490");
+  if (!dane.t490Online) {
+    tekstSrodek(32, 2, ST77XX_RED, "OFFLINE");
+    tekstSrodek(54, 1, 0x8410, hpOnline ? "agent nie odpowiada" : "brak danych z uslugi");
+    return;
+  }
+  tekstPrawo(6, 1, 0x8410, liczba(dane.t490UptimeD, "d"));
+  tekst(4, 22, 1, ST77XX_WHITE, "CPU");
+  tekstPrawo(22, 1, ST77XX_WHITE, liczba(dane.t490Cpu, "%"));
+  tekst(4, 32, 1, ST77XX_WHITE, "RAM wolny");
+  String ram = dane.t490RamFree < 0 ? "---"
+               : String(dane.t490RamFree, 1) + "/" +
+                     String(dane.t490RamTotal, 1) + " GB";
+  tekstPrawo(32, 1, ST77XX_WHITE, ram);
+  tekst(4, 42, 1, ST77XX_WHITE, "Dysk C:");
+  uint16_t kolorDysk = (dane.t490DiskFree >= 0 && dane.t490DiskFree < 10)
+                           ? ST77XX_RED : ST77XX_WHITE;
+  tekstPrawo(42, 1, kolorDysk,
+             dane.t490DiskFree < 0 ? "---"
+                                   : String(dane.t490DiskFree, 1) + " GB wolne");
+  if (dane.t490Disk2Letter.length() > 0) {
+    tekst(4, 52, 1, ST77XX_WHITE, "Dysk " + dane.t490Disk2Letter);
+    uint16_t kolorDysk2 = (dane.t490Disk2Free >= 0 && dane.t490Disk2Free < 10)
+                             ? ST77XX_RED : ST77XX_WHITE;
+    tekstPrawo(52, 1, kolorDysk2,
+               dane.t490Disk2Free < 0 ? "---"
+                                      : String(dane.t490Disk2Free, 1) + " GB wolne");
+  }
+  tekst(4, 62, 1, ST77XX_WHITE, "Bateria");
+  String bat = dane.t490Battery < 0 ? "---"
+               : String(dane.t490Battery) + "%" +
+                     (dane.t490Charging ? " laduje" : "");
+  tekstPrawo(62, 1, ST77XX_WHITE, bat);
 }
 
 void rysujFlint() {
@@ -248,7 +296,8 @@ void rysuj() {
   } else {
     if (ekran == 0) rysujPodsumowanie();
     else if (ekran == 1) rysujHp();
-    else if (ekran == 2) rysujFlint();
+    else if (ekran == 2) rysujT490();
+    else if (ekran == 3) rysujFlint();
     else rysujOff();
     rysujKropki();
   }
@@ -341,6 +390,16 @@ void pobierzDane() {
       dane.flintClients = jsonInt(payload, "flint_clients", -1);
       dane.wanDown = jsonFloat(payload, "wan_down", -1);
       dane.wanUp = jsonFloat(payload, "wan_up", -1);
+      dane.t490Online = jsonInt(payload, "t490_online", 0) == 1;
+      dane.t490UptimeD = jsonInt(payload, "t490_uptime_d", -1);
+      dane.t490Cpu = jsonInt(payload, "t490_cpu", -1);
+      dane.t490RamFree = jsonFloat(payload, "t490_ram_free_gb", -1);
+      dane.t490RamTotal = jsonFloat(payload, "t490_ram_total_gb", -1);
+      dane.t490DiskFree = jsonFloat(payload, "t490_disk_free_gb", -1);
+      dane.t490Disk2Letter = jsonString(payload, "t490_disk2_letter");
+      dane.t490Disk2Free = jsonFloat(payload, "t490_disk2_free_gb", -1);
+      dane.t490Battery = jsonInt(payload, "t490_battery_pct", -1);
+      dane.t490Charging = jsonInt(payload, "t490_battery_charging", 0) == 1;
       dane.alarm = jsonInt(payload, "alarm", 0) == 1;
       dane.alarmText = jsonString(payload, "alarm_text");
       dane.alarmSince = jsonString(payload, "alarm_since");
@@ -370,6 +429,7 @@ void pobierzDane() {
       dane.flintClients = -1;
       dane.wanDown = -1;
       dane.wanUp = -1;
+      dane.t490Online = false;
       ostatniPayload = "";
       brudnyEkran = true;
     }
@@ -401,7 +461,7 @@ void usypiaj() {
 void obsluzBoot() {
   bool wcisniety = digitalRead(BOOT_PIN) == LOW;
   unsigned long teraz = millis();
-  bool ekranOff = (ekran == 3 && !alarmWidoczny());
+  bool ekranOff = (ekran == 4 && !alarmWidoczny());
   if (wcisniety && !bootWcisniety) {
     bootWcisniety = true;
     bootOd = teraz;
@@ -434,7 +494,7 @@ void obsluzBoot() {
         alarmUkrytyTekst = alarmAktualny;
         ekran = 0;
       } else {
-        ekran = (ekran + 1) % 4;
+        ekran = (ekran + 1) % 5;
       }
       ostatniaZmianaEkranu = teraz;
       brudnyEkran = true;
@@ -501,9 +561,9 @@ void loop() {
     brudnyEkran = true;
   }
 
-  if (!rotacjaPauza && !alarmWidoczny() && ekran < 3 &&
+  if (!rotacjaPauza && !alarmWidoczny() && ekran < 4 &&
       teraz - ostatniaZmianaEkranu >= 5000) {
-    ekran = (ekran + 1) % 3;
+    ekran = (ekran + 1) % 4;
     ostatniaZmianaEkranu = teraz;
     brudnyEkran = true;
   }
