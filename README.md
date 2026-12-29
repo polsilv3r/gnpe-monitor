@@ -62,20 +62,22 @@ i kolorowy, „spikselowany” pasek na dole ekranu, bo panel ma inny offset
   Na ekranie podsumowania doszedł czwarty wiersz T490 z kropką
   statusu; wyłączony T490 pokazuje tylko OFFLINE, bez alarmu.
   Potwierdzona na żywo.
+- **v2.3** — kolejność rotacji ekranów: DOM, Flint 2, Serwer HP, T490.
+  Reszta bez zmian.
 
-## Ekrany monitora (v2.2)
+## Ekrany monitora (v2.3)
 
 Rotacja co 5 sekund z kropkami na dole; krótkie naciśnięcie BOOT
 (GPIO0) przełącza ekran, długie zatrzymuje rotację:
 
 1. **Podsumowanie** — godzina oraz status HP, Flint 2, T490
    i internetu z pingiem.
-2. **Serwer HP** — uptime, CPU, wolny RAM, wolne miejsce na dysku.
-3. **T490** — uptime, CPU, wolny RAM, wolne miejsce na obu dyskach,
-   bateria i ładowanie. Wyłączony pokazuje tylko OFFLINE, bez alarmu.
-4. **Router i internet** — uptime Flint 2, bieżąca prędkość WAN
+2. **Router i internet** — uptime Flint 2, bieżąca prędkość WAN
    (down/up w Mb/s, średnia z ostatnich 10 sekund), liczba klientów
    Wi-Fi, ping.
+3. **Serwer HP** — uptime, CPU, wolny RAM, wolne miejsce na dysku.
+4. **T490** — uptime, CPU, wolny RAM, wolne miejsce na obu dyskach,
+   bateria i ładowanie. Wyłączony pokazuje tylko OFFLINE, bez alarmu.
 5. **Alarm na cały ekran** — tylko przy czymś ważnym: HP lub router offline,
    brak internetu, mało wolnego RAM albo miejsca na dysku. Alarm przerywa
    rotację; krótkie BOOT chowa go na 10 minut.

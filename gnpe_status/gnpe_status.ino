@@ -1,4 +1,4 @@
-// GNPE Monitor v2.2
+// GNPE Monitor v2.3
 // Dongle GNPE Pocket-Dongle-S3 (ESP32-S3 N16R8, ST7735 160x80).
 //
 // Ekrany (rotacja co 5 s, kropki na dole, przycisk BOOT na GPIO0):
@@ -32,7 +32,7 @@
 const char* WIFI_SSID = "WPISZ_NAZWE_SIECI";
 const char* WIFI_PASS = "WPISZ_HASLO";
 const char* OTA_PASS  = "WPISZ_HASLO_OTA";
-const char* WERSJA = "gnpe v2.2";
+const char* WERSJA = "gnpe v2.3";
 
 const char* STATUS_URL = "http://192.168.8.112:8765/status.json";
 const char* FLINT_IP = "192.168.8.1";
@@ -87,7 +87,7 @@ unsigned long ostatniSukces = 0;
 String ostatniPayload = "";
 
 // --- stan ekranu ------------------------------------------------------------
-int ekran = 0;                 // 0 podsumowanie, 1 HP, 2 T490, 3 Flint, 4 OFF
+int ekran = 0;                 // 0 podsumowanie, 1 Flint, 2 HP, 3 T490, 4 OFF
 bool rotacjaPauza = false;
 unsigned long ostatniaZmianaEkranu = 0;
 bool brudnyEkran = true;
@@ -139,7 +139,7 @@ void rysujKropki() {
   if (rotacjaPauza) tekst(4, 70, 1, ST77XX_YELLOW, "II");
   if (alarmAktualny.length() > 0 && !alarmWidoczny())
     tft.fillCircle(152, 74, 3, ST77XX_RED);
-  tekstPrawo(70, 1, 0x8410, "v2.2");
+  tekstPrawo(70, 1, 0x8410, "v2.3");
 }
 
 void wierszStatusu(int y, const char* etykieta, bool online, bool znany,
@@ -295,9 +295,9 @@ void rysuj() {
     rysujAlarm();
   } else {
     if (ekran == 0) rysujPodsumowanie();
-    else if (ekran == 1) rysujHp();
-    else if (ekran == 2) rysujT490();
-    else if (ekran == 3) rysujFlint();
+    else if (ekran == 1) rysujFlint();
+    else if (ekran == 2) rysujHp();
+    else if (ekran == 3) rysujT490();
     else rysujOff();
     rysujKropki();
   }
