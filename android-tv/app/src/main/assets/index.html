@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Domowy Monitor TV</title>
+    <style>
+        :root {
+            --bg: #070b10;
+            --card-bg: #10161f;
+            --border: #1f2a36;
+            --accent: #22d3ee;
+            --text: #e6edf3;
+            --text-dim: #8b98a5;
+            --green: #22c55e;
+            --red: #f87171;
+            --red-bg: rgba(248, 113, 113, 0.2);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: sans-serif;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 2vh 3vw;
+            cursor: none;
+            user-select: none;
+        }
+
+        /* Nagłówek */
+        header {
+            display: flex;
+            justify-content: flex-start;
+            align-items: center;
+            gap: 1.6vw;
+            height: 8vh;
+        }
+
+        .brand {
+            color: var(--accent);
+            font-size: 2.2vw;
+            font-weight: bold;
+            letter-spacing: 0.3vw;
+        }
+
+        .global-status {
+            display: flex;
+            align-items: center;
+            gap: 0.8vw;
+            font-size: 1.6vw;
+            font-weight: bold;
+            padding: 0;
+            letter-spacing: 0.15vw;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .dot {
+            width: 1.1vw;
+            height: 1.1vw;
+            border-radius: 50%;
+            background-color: var(--green);
+            display: inline-block;
+        }
+
+        .global-status.alarm .dot {
+            background-color: var(--red);
+        }
+        .global-status.alarm {
+            color: var(--red);
+        }
+        .global-status.online {
+            color: var(--green);
+        }
+
+        .clock {
+            font-size: 2.5vw;
+            font-weight: bold;
+            color: var(--text);
+        }
+
+        /* Siatka kart */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1.5vw;
+            height: 72vh;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 1vw;
+            padding: 2vh 1.5vw;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            gap: 2.5vh;
+            position: relative;
+            overflow: hidden;
+            transition: border-color 0.3s;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1vh;
+        }
+
+        .card-title {
+            font-size: 1.3vw;
+            font-weight: bold;
+            color: var(--text-dim);
+            letter-spacing: 0.1vw;
+        }
+
+        .card-status-dot {
+            width: 0.8vw;
+            height: 0.8vw;
+            border-radius: 50%;
+            background-color: var(--green);
+        }
+
+        .card.offline .card-status-dot {
+            background-color: var(--red);
+        }
+
+        .metric-main {
+            font-size: 3.5vw;
+            font-weight: bold;
+            color: var(--text);
+            line-height: 1.1;
+            margin: 1vh 0;
+        }
+
+        .card.offline .metric-main {
+            color: var(--red);
+            font-size: 2.8vw;
+        }
+
+        .metric-details {
+            font-size: 1.4vw;
+            color: var(--text-dim);
+            display: flex;
+            flex-direction: column;
+            gap: 1.1vh;
+            line-height: 1.35;
+        }
+
+        .metric-row {
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .progress-bar-container {
+            width: 100%;
+            height: 0.6vh;
+            background-color: var(--border);
+            border-radius: 0.3vh;
+            margin-top: 1vh;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background-color: var(--accent);
+            width: 0%;
+            transition: width 0.5s;
+        }
+
+        .alert-text {
+            color: var(--red);
+        }
+
+        /* Stopka */
+        footer {
+            height: 6vh;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 1vw;
+            color: var(--text-dim);
+            border-top: 1px solid var(--border);
+        }
+
+        .footer-statuses {
+            display: flex;
+            gap: 2vw;
+        }
+
+        .footer-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5vw;
+        }
+
+        .footer-dot {
+            width: 0.6vw;
+            height: 0.6vw;
+            border-radius: 50%;
+        }
+
+        /* Pełnoekranowy Alarm */
+        #alarm-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background-color: rgba(248, 113, 113, 0.9);
+            color: #000;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            text-align: center;
+            padding: 5vw;
+        }
+
+        #alarm-overlay h1 {
+            font-size: 6vw;
+            font-weight: bold;
+            margin-bottom: 2vh;
+            letter-spacing: 0.5vw;
+        }
+
+        #alarm-overlay p {
+            font-size: 2.5vw;
+            font-weight: bold;
+        }
+
+        .connection-error-banner {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background-color: var(--red);
+            color: white;
+            text-align: center;
+            font-size: 0.9vw;
+            padding: 0.3vh 0;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="alarm-overlay">
+        <h1 id="ov-title">ALARM</h1>
+        <p id="ov-text"></p>
+        <p id="ov-since" style="font-size: 1.5vw; margin-top: 2vh;"></p>
+    </div>
+
+    <header>
+        <div class="brand">DOM</div>
+        <div id="global-status-box" class="global-status online">
+            <span class="dot"></span>
+            <span id="global-status-text">ONLINE</span>
+        </div>
+        <div class="clock" id="hdr-czas">--:--</div>
+    </header>
+
+    <div class="dashboard-grid">
+        <!-- KARTA 1: FLINT 2 -->
+        <div class="card" id="card-flint">
+            <div>
+                <div class="card-header">
+                    <span class="card-title">FLINT 2</span>
+                    <span class="card-status-dot" id="dot-flint"></span>
+                </div>
+                <div class="metric-main" id="m-flint-main">---</div>
+            </div>
+            <div class="metric-details">
+                <div class="metric-row"><span>Uptime:</span> <span id="m-flint-uptime">---</span></div>
+                <div class="metric-row"><span>WAN d/u:</span> <span id="m-flint-wan">---</span></div>
+                <div class="metric-row"><span>Klienci Wi-Fi:</span> <span id="m-flint-clients">---</span></div>
+                <div class="metric-row"><span>VPN PS5:</span> <span id="m-flint-vpn">---</span></div>
+                <div class="metric-row"><span>CPU load:</span> <span id="m-flint-load">---</span></div>
+                <div class="metric-row"><span>RAM wolny:</span> <span id="m-flint-ram">---</span></div>
+                <div class="metric-row"><span>Temperatura:</span> <span id="m-flint-temp">---</span></div>
+            </div>
+        </div>
+
+        <!-- KARTA 2: SERWER HP -->
+        <div class="card" id="card-hp">
+            <div>
+                <div class="card-header">
+                    <span class="card-title">SERWER HP</span>
+                    <span class="card-status-dot" id="dot-hp"></span>
+                </div>
+                <div class="metric-main" id="m-hp-main">---</div>
+            </div>
+            <div>
+                <div class="metric-details">
+                    <div class="metric-row"><span>Uptime:</span> <span id="m-hp-uptime">---</span></div>
+                    <div class="metric-row"><span>RAM wolny:</span> <span id="m-hp-ram">---</span></div>
+                    <div class="metric-row"><span>Dysk C: wolne:</span> <span id="m-hp-disk">---</span></div>
+                </div>
+                <div class="progress-bar-container">
+                    <div class="progress-bar" id="bar-hp-cpu"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- KARTA 3: T490 -->
+        <div class="card" id="card-t490">
+            <div>
+                <div class="card-header">
+                    <span class="card-title">T490</span>
+                    <span class="card-status-dot" id="dot-t490"></span>
+                </div>
+                <div class="metric-main" id="m-t490-main">---</div>
+            </div>
+            <div>
+                <div class="metric-details">
+                    <div class="metric-row"><span>Uptime:</span> <span id="m-t490-uptime">---</span></div>
+                    <div class="metric-row"><span>Bateria:</span> <span id="m-t490-bat">---</span></div>
+                    <div class="metric-row"><span>RAM wolny:</span> <span id="m-t490-ram">---</span></div>
+                    <div class="metric-row"><span>Dysk C:</span> <span id="m-t490-diskc">---</span></div>
+                    <div class="metric-row"><span id="m-t490-d2-label">Dysk D:</span> <span id="m-t490-disk2">---</span></div>
+                </div>
+                <div class="progress-bar-container">
+                    <div class="progress-bar" id="bar-t490-cpu"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- KARTA 4: INTERNET ISP -->
+        <div class="card" id="card-isp">
+            <div>
+                <div class="card-header">
+                    <span class="card-title">INTERNET ISP</span>
+                    <span class="card-status-dot" id="dot-isp"></span>
+                </div>
+                <div class="metric-main" id="m-isp-main">---</div>
+            </div>
+            <div class="metric-details">
+                <div class="metric-row"><span>Ping ISP:</span> <span id="m-isp-ping">---</span></div>
+                <div class="metric-row"><span>WAN dół:</span> <span id="m-isp-wandown">---</span></div>
+                <div class="metric-row"><span>WAN góra:</span> <span id="m-isp-wanup">---</span></div>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <div class="footer-statuses">
+            <div class="footer-item"><span class="footer-dot" id="fd-hp"></span> HP</div>
+            <div class="footer-item"><span class="footer-dot" id="fd-flint"></span> Flint 2</div>
+            <div class="footer-item"><span class="footer-dot" id="fd-t490"></span> T490</div>
+            <div class="footer-item"><span class="footer-dot" id="fd-isp"></span> ISP</div>
+        </div>
+        <div id="connection-status-msg">odświeżanie co 2 s</div>
+    </footer>
+
+    <div class="connection-error-banner" id="error-banner">brak połączenia z usługą HP</div>
+
+    <script>
+        const STATUS_URL = "http://192.168.8.112:8765/status.json";
+
+        function fmt(val, suffix = "", decimals = 0) {
+            if (val === undefined || val === null || val === -1) return "---";
+            if (typeof val === 'number') {
+                let numStr = decimals > 0 ? val.toFixed(decimals).replace('.', ',') : Math.round(val).toString();
+                return numStr + (suffix ? " " + suffix : "");
+            }
+            return val.toString() + (suffix ? " " + suffix : "");
+        }
+
+        function setDot(elId, online) {
+            const el = document.getElementById(elId);
+            if (el) {
+                el.style.backgroundColor = online ? "var(--green)" : "var(--red)";
+            }
+        }
+
+        function setCardState(cardId, isOnline) {
+            const card = document.getElementById(cardId);
+            if (isOnline) {
+                card.classList.remove('offline');
+            } else {
+                card.classList.add('offline');
+            }
+        }
+
+        async function fetchData() {
+            try {
+                // Dodajemy timestamp aby ominąć cache
+                const response = await fetch(STATUS_URL + "?t=" + Date.now(), { mode: 'cors', cache: 'no-cache' });
+                if (!response.ok) throw new Error("HTTP error");
+                const data = await response.json();
+                
+                document.getElementById('error-banner').style.display = 'none';
+                updateDashboard(data, false);
+            } catch (err) {
+                console.error(err);
+                document.getElementById('error-banner').style.display = 'block';
+                // Tryb awaryjny - pokazujemy stan braku połączenia w nagłówku
+                setGlobalAlarmMode(true, "brak połączenia z usługą HP");
+            }
+        }
+
+        let globalAlarmActive = false;
+
+        function setGlobalAlarmMode(isAlarm, customText = "") {
+            const gBox = document.getElementById('global-status-box');
+            const gText = document.getElementById('global-status-text');
+            const overlay = document.getElementById('alarm-overlay');
+            
+            if (isAlarm) {
+                gBox.className = "global-status alarm";
+                gText.innerText = "ALARM";
+            } else {
+                gBox.className = "global-status online";
+                gText.innerText = "ONLINE";
+            }
+        }
+
+        function updateDashboard(d, hasError) {
+            // Czas
+            document.getElementById('hdr-czas').innerText = d.czas || "--:--";
+
+            // Zmienne stanów
+            const flintOnline = d.flint_online === 1;
+            const t490Online = d.t490_online === 1;
+            const internetOnline = d.internet_online === 1;
+            const hpOnline = d.hp_online === 1;
+            const alarm = d.alarm === 1;
+
+            // Globalny alarm
+            if (alarm || !flintOnline || !t490Online || !internetOnline || !hpOnline) {
+                setGlobalAlarmMode(true);
+            } else {
+                setGlobalAlarmMode(false);
+            }
+
+            // Nakładka pełnoekranowa alarmu
+            const overlay = document.getElementById('alarm-overlay');
+            if (alarm) {
+                overlay.style.display = 'flex';
+                document.getElementById('ov-text').innerText = d.alarm_text || "";
+                document.getElementById('ov-since').innerText = d.alarm_since ? "od: " + d.alarm_since : "";
+            } else {
+                overlay.style.display = 'none';
+            }
+
+            // Stopka - kropki
+            setDot('fd-hp', hpOnline);
+            setDot('fd-flint', flintOnline);
+            setDot('fd-t490', t490Online);
+            setDot('fd-isp', internetOnline);
+
+            // --- KARTA: FLINT 2 ---
+            setCardState('card-flint', flintOnline);
+            setDot('dot-flint', flintOnline);
+            if (flintOnline) {
+                document.getElementById('m-flint-main').innerText = fmt(d.flint_ping_ms, "ms");
+                document.getElementById('m-flint-uptime').innerText = fmt(d.flint_uptime_d, "d");
+                document.getElementById('m-flint-wan').innerText = fmt(d.wan_down, "Mb/s") + " / " + fmt(d.wan_up, "Mb/s");
+                document.getElementById('m-flint-clients').innerText = fmt(d.flint_clients);
+                document.getElementById('m-flint-vpn').innerText = d.flint_vpn_online === 1 ? "wł." : "wył.";
+                document.getElementById('m-flint-load').innerText = (d.flint_load === undefined || d.flint_load < 0) ? "---" : String(d.flint_load).replace('.', ',');
+                document.getElementById('m-flint-ram').innerText = (d.flint_ram_free_mb === undefined || d.flint_ram_free_mb < 0) ? "---" : d.flint_ram_free_mb + " / " + d.flint_ram_total_mb + " MB";
+                document.getElementById('m-flint-temp').innerText = fmt(d.flint_temp_c, "°C");
+            } else {
+                document.getElementById('m-flint-main').innerText = "OFFLINE";
+                document.getElementById('m-flint-uptime').innerText = "---";
+                document.getElementById('m-flint-wan').innerText = "---";
+                document.getElementById('m-flint-clients').innerText = "---";
+                document.getElementById('m-flint-vpn').innerText = "---";
+                document.getElementById('m-flint-load').innerText = "---";
+                document.getElementById('m-flint-ram').innerText = "---";
+                document.getElementById('m-flint-temp').innerText = "---";
+            }
+
+            // --- KARTA: SERWER HP ---
+            // HP nie ma bezpośredniej flagi hp_online w zadanych danych poza działaniem API, ale użyjemyhp_cpu jako wyznacznika
+            const hpIsUp = d.hp_cpu !== undefined && d.hp_cpu !== -1;
+            setCardState('card-hp', hpIsUp);
+            setDot('dot-hp', hpIsUp);
+            if (hpIsUp) {
+                document.getElementById('m-hp-main').innerText = fmt(d.hp_cpu, "%");
+                document.getElementById('m-hp-uptime').innerText = fmt(d.hp_uptime_d, "d");
+                document.getElementById('m-hp-ram').innerText = fmt(d.hp_ram_free_gb, "GB", 1) + " / " + fmt(d.hp_ram_total_gb, "GB", 1);
+                document.getElementById('m-hp-disk').innerText = fmt(d.hp_disk_free_gb, "GB");
+                document.getElementById('bar-hp-cpu').style.width = Math.min(Math.max(d.hp_cpu, 0), 100) + "%";
+            } else {
+                document.getElementById('m-hp-main').innerText = "OFFLINE";
+                document.getElementById('m-hp-uptime').innerText = "---";
+                document.getElementById('m-hp-ram').innerText = "---";
+                document.getElementById('m-hp-disk').innerText = "---";
+                document.getElementById('bar-hp-cpu').style.width = "0%";
+            }
+
+            // --- KARTA: T490 ---
+            setCardState('card-t490', t490Online);
+            setDot('dot-t490', t490Online);
+            if (t490Online) {
+                document.getElementById('m-t490-main').innerText = fmt(d.t490_cpu, "%");
+                document.getElementById('m-t490-uptime').innerText = fmt(d.t490_uptime_d, "d");
+                
+                let batStr = fmt(d.t490_battery_pct, "%");
+                if (d.t490_battery_charging === 1) batStr += " (ładuje)";
+                document.getElementById('m-t490-bat').innerText = batStr;
+
+                document.getElementById('m-t490-ram').innerText = fmt(d.t490_ram_free_gb, "GB", 1) + " / " + fmt(d.t490_ram_total_gb, "GB", 1);
+                
+                // Dyski - kolor czerwony gdy < 10 GB
+                const diskC = d.t490_disk_free_gb;
+                const diskCEl = document.getElementById('m-t490-diskc');
+                diskCEl.innerText = fmt(diskC, "GB");
+                diskCEl.style.color = (diskC !== -1 && diskC < 10) ? "var(--red)" : "var(--text-dim)";
+
+                const disk2Letter = d.t490_disk2_letter || "D:";
+                const disk2Free = d.t490_disk2_free_gb;
+                document.getElementById('m-t490-d2-label').innerText = "Dysk " + disk2Letter;
+                const disk2El = document.getElementById('m-t490-disk2');
+                disk2El.innerText = fmt(disk2Free, "GB");
+                disk2El.style.color = (disk2Free !== -1 && disk2Free < 10) ? "var(--red)" : "var(--text-dim)";
+
+                document.getElementById('bar-t490-cpu').style.width = Math.min(Math.max(d.t490_cpu, 0), 100) + "%";
+            } else {
+                document.getElementById('m-t490-main').innerText = "OFFLINE";
+                document.getElementById('m-t490-uptime').innerText = "---";
+                document.getElementById('m-t490-bat').innerText = "---";
+                document.getElementById('m-t490-ram').innerText = "---";
+                document.getElementById('m-t490-diskc').innerText = "---";
+                document.getElementById('m-t490-disk2').innerText = "---";
+                document.getElementById('bar-t490-cpu').style.width = "0%";
+            }
+
+            // --- KARTA: INTERNET ISP ---
+            setCardState('card-isp', internetOnline);
+            setDot('dot-isp', internetOnline);
+            if (internetOnline) {
+                document.getElementById('m-isp-main').innerText = fmt(d.isp_ping_ms, "ms");
+                document.getElementById('m-isp-ping').innerText = fmt(d.isp_ping_ms, "ms");
+                document.getElementById('m-isp-wandown').innerText = fmt(d.wan_down, "Mb/s");
+                document.getElementById('m-isp-wanup').innerText = fmt(d.wan_up, "Mb/s");
+            } else {
+                document.getElementById('m-isp-main').innerText = "OFFLINE";
+                document.getElementById('m-isp-ping').innerText = "---";
+                document.getElementById('m-isp-wandown').innerText = "---";
+                document.getElementById('m-isp-wanup').innerText = "---";
+            }
+        }
+
+        // Pierwsze wywołanie i interwał
+        fetchData();
+        setInterval(fetchData, 2000);
+    </script>
+</body>
+</html>
